@@ -1,15 +1,21 @@
-﻿$ErrorActionPreference='Stop'
+﻿param([switch]$Zip)
+$ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $test=Join-Path $root ('tmp\installer-test-'+[guid]::NewGuid().ToString('N'))
 $package=Join-Path $test 'package'
 $installed=Join-Path $test '설치 확인'
 [void][IO.Directory]::CreateDirectory($package)
 $exe=Join-Path $root 'dist\JunaeWorship-Setup-1.0.0.exe'
+if($Zip){
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $root 'dist\JunaeWorship-Setup-1.0.0.zip'),$package)
+}else{
 $assembly=[Reflection.Assembly]::LoadFile($exe)
 foreach($name in @('Install.ps1','Payload.zip')){
     $input=$assembly.GetManifestResourceStream($name)
     $output=[IO.File]::Create((Join-Path $package $name))
     try{$input.CopyTo($output)}finally{$input.Dispose();$output.Dispose()}
+}
 }
 & (Join-Path $package 'Install.ps1') -InstallRoot $installed -TestInstall
 $data=Join-Path $installed 'data\library.json'

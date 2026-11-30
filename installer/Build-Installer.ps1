@@ -17,6 +17,12 @@ $manifest=@(Get-ChildItem -LiteralPath $payload -File -Recurse | ForEach-Object 
 [IO.File]::WriteAllText((Join-Path $payload 'installed-files.json'),(ConvertTo-Json -InputObject $manifest),[Text.UTF8Encoding]::new($true))
 [IO.Compression.ZipFile]::CreateFromDirectory($payload,(Join-Path $package 'Payload.zip'),[IO.Compression.CompressionLevel]::Optimal,$false)
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.ps1') -Destination $package
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install.cmd') -Destination $package
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ZIP-설치안내.txt') -Destination (Join-Path $package '설치안내.txt')
+$zipOutput=Join-Path $dist "JunaeWorship-Setup-$Version.zip"
+if(Test-Path -LiteralPath $zipOutput){Remove-Item -LiteralPath $zipOutput -Force}
+[IO.Compression.ZipFile]::CreateFromDirectory($package,$zipOutput,[IO.Compression.CompressionLevel]::Optimal,$false)
+[IO.File]::WriteAllText(($zipOutput+'.sha256'),((Get-FileHash -LiteralPath $zipOutput -Algorithm SHA256).Hash+'  '+[IO.Path]::GetFileName($zipOutput)+"`r`n"))
 $output=Join-Path $dist "JunaeWorship-Setup-$Version.exe"
 $builtOutput=Join-Path $build 'Setup.exe'
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

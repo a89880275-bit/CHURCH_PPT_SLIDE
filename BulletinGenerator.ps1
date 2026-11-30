@@ -51,21 +51,29 @@ function Get-BulletinKey([string]$text) { return [regex]::Replace($text, '[\s＊
 function Get-BulletinServices([string]$path) {
     if (!('WorshipHwpReader' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HwpTextReader.cs') }
     $paragraphs = [WorshipHwpReader]::ReadParagraphs($path)
+    return @(ConvertFrom-BulletinParagraphs $paragraphs)
+}
+function ConvertFrom-BulletinParagraphs([string[]]$paragraphs) {
     $starts = @()
     for ($i=0; $i -lt $paragraphs.Count; $i++) {
-        if ($paragraphs[$i] -match '^(오전\s*(9:00|11:00).*인도\s*:|인도\s*:)') {
+        if ($paragraphs[$i] -match '^(오전\s*\d{1,2}:\d{2}.*인도\s*[:：]|인도\s*[:：])') {
             # Service anchors must be followed by a liturgy label, not staff/announcements.
-            if ($i+1 -lt $paragraphs.Count -and (Get-BulletinKey $paragraphs[$i+1]) -match '^(찬양|성령의임재|기원)$') { $starts += $i }
+            $next=$i+1
+            # Seasonal captions can occupy their own paragraph before the first step.
+            while($next -lt $paragraphs.Count -and $paragraphs[$next] -match '^\s*[<＜〈《][^>＞〉》]*[>＞〉》]\s*$'){$next++}
+            if ($next -lt $paragraphs.Count -and (Get-BulletinKey $paragraphs[$next]) -match '^(찬양|성령의임재|기원)$') { $starts += $i }
         }
     }
-    if ($starts.Count -lt 3) { throw '주일 예배 3개의 시작 위치를 확인하지 못했습니다. 이 주보 양식은 자동 인식되지 않습니다.' }
+    if ($starts.Count -lt 3) { throw '왼쪽 2부예배와 오른쪽 1부예배·오후예배의 시작 위치를 확인하지 못했습니다. 이 주보 양식은 자동 인식되지 않습니다.' }
     $labels = @('찬양','성령의임재','예배의부름','신앙고백','감사의찬송','예배기도','성경낭독','성경봉독','봉헌','말씀선포','말씀','(결단)파송찬양','파송찬양','순종의기도','축도','새가족소개및광고','참회의기도','사죄의선언','찬송','기원','교회소식')
     $services = @(for ($s=0; $s -lt [Math]::Min(4,$starts.Count); $s++) {
         $start=$starts[$s]; $end=$(if($s+1 -lt $starts.Count){$starts[$s+1]}else{$paragraphs.Count})
-        $name = $(if($s -eq 3){'수요예배'}elseif ($paragraphs[$start] -match '오전\s*11:00') {'2부예배'} elseif ($paragraphs[$start] -match '오전\s*9:00') {'1부예배'} else {'3부예배 (오후예배)'})
+        # This bulletin stores the left column first, then the right column top to bottom.
+        $name = @('2부예배','1부예배','오후예배','수요예배')[$s]
         $rows = [Collections.ArrayList]::new(); $row=$null
         for ($i=$start+1; $i -lt $end; $i++) {
             $text=$paragraphs[$i]; $key=Get-BulletinKey $text
+            if($text -match '^\s*[<＜〈《][^>＞〉》]*[>＞〉》]\s*$'){continue}
             if ($text -match '^(◈|한 주간 삶의 적용|설교요약 노트)') { break }
             if ($labels -contains $key) {
                 $row=[pscustomobject]@{ Step=([regex]::Replace($text,'[＊*]','').Trim() -replace '\s+',' '); Text=''; Person=''; Kind='예배순서'; Template='예배순서A.pptx'; Body=''; Reference=''; Number=''; Values=[Collections.ArrayList]::new() }
@@ -94,7 +102,7 @@ function Get-BulletinServices([string]$path) {
         Add-BulletinLyricRows $rows
         [pscustomobject]@{ Name=$name; Leader=$paragraphs[$start]; Rows=$rows }
     })
-    return @($services | Sort-Object { if ($_.Name -like '1*'){1}elseif($_.Name -like '2*'){2}elseif($_.Name -like '3*'){3}else{4} })
+    return @($services | Sort-Object { switch($_.Name){'1부예배'{1} '2부예배'{2} '오후예배'{3} '수요예배'{4}} })
 }
 function Add-BulletinLyricRows($rows) {
     for($i=0;$i -lt $rows.Count;$i++){
@@ -788,7 +796,7 @@ function Show-BulletinGenerator {
                 $script:bulletinProjectPath=$null;$script:bulletinProjectSnapshot=$null
                 $script:bulletinUI.Service.ItemsSource=$services;$script:bulletinUI.Service.SelectedIndex=0
                 $script:bulletinUI.File.Text=[IO.Path]::GetFileName($dialog.FileName)
-                $script:bulletinUI.Message.Text="예배 $($services.Count)개를 불러왔습니다. 3부는 주보의 오후예배입니다. 순서·본문을 확인하세요."
+                $script:bulletinUI.Message.Text="예배 $($services.Count)개를 불러왔습니다. 예배명은 1부예배·2부예배·오후예배·수요예배로 구분합니다. 순서·본문을 확인하세요."
             }catch{$script:bulletinUI.Message.Text=$_.Exception.Message}
         }
     })

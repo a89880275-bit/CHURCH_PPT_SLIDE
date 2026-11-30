@@ -53,7 +53,7 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
      </ListBox>
      <Grid Grid.Row="1" Margin="0,0,0,14">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="RenameTab" Style="{DynamicResource CompactButton}" Content="탭 이름 변경"/><Button x:Name="TabLeft" Style="{DynamicResource CompactButton}" Content="← 탭 이동"/><Button x:Name="TabRight" Style="{DynamicResource CompactButton}" Content="탭 이동 →" Margin="0"/></StackPanel>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="RenameTab" Style="{DynamicResource CompactButton}" Content="탭 이름 변경"/><Button x:Name="TabLeft" Style="{DynamicResource CompactButton}" Content="← 탭 이동"/><Button x:Name="TabRight" Style="{DynamicResource CompactButton}" Content="탭 이동 →"/><Button x:Name="DeleteTab" Style="{DynamicResource CompactButton}" Content="탭 삭제" ToolTip="선택한 탭만 닫습니다. 원본 파일과 현재 송출 화면은 유지됩니다." Margin="0"/></StackPanel>
       <Border x:Name="ZoomPanel" Grid.Column="1" Background="{DynamicResource SecondaryBackground}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="10,3" Margin="12,0,0,0" MaxWidth="520">
        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <TextBlock Text="미리보기 배율" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SecondaryText}"/>
@@ -101,7 +101,7 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
 $script:window = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $window.FindName('ChurchLogo').Source = [Windows.Media.Imaging.BitmapImage]::new([uri](Join-Path $PSScriptRoot 'assets\church-ci-dark.png'))
 $script:ui = @{}
-foreach ($name in 'Open','OpenImages','OpenVideos','Library','Bulletin','PlayVideo','PauseVideo','RestartVideo','ReloadOne','ReloadRange','ReloadAll','FileLabel','Count','Slides','Preview','CurrentLabel','Monitors','Show','Stop','Black','Status','Tabs','RenameTab','TabLeft','TabRight','PreviewZoom','ZoomLabel','ResetZoom') { $ui[$name] = $window.FindName($name) }
+foreach ($name in 'Open','OpenImages','OpenVideos','Library','Bulletin','PlayVideo','PauseVideo','RestartVideo','ReloadOne','ReloadRange','ReloadAll','FileLabel','Count','Slides','Preview','CurrentLabel','Monitors','Show','Stop','Black','Status','Tabs','RenameTab','TabLeft','TabRight','DeleteTab','PreviewZoom','ZoomLabel','ResetZoom') { $ui[$name] = $window.FindName($name) }
 
 function Set-PreviewZoom([double]$percent) {
     $script:previewScale = [Math]::Max(50, [Math]::Min(200, $percent)) / 100.0
@@ -143,10 +143,29 @@ function Rebuild-Tabs {
         }
         if ($ui.Tabs.SelectedItem) { $ui.Tabs.ScrollIntoView($ui.Tabs.SelectedItem) }
         $index = $script:documents.IndexOf($script:activeDocument)
+        $ui.DeleteTab.IsEnabled = $index -ge 0
         $ui.RenameTab.IsEnabled = $index -ge 0
         $ui.TabLeft.IsEnabled = $index -gt 0
         $ui.TabRight.IsEnabled = $index -ge 0 -and $index -lt ($script:documents.Count - 1)
     } finally { $script:changingTabs = $false }
+}
+function Remove-ActiveTab {
+    $index=$script:documents.IndexOf($script:activeDocument)
+    if($index -lt 0){return}
+    $name=$script:activeDocument.Name
+    Save-ActiveDocument
+    $script:documents.RemoveAt($index)
+    $script:activeDocument=$null
+    if($script:documents.Count){
+        Select-Document $script:documents[[Math]::Min($index,$script:documents.Count-1)]
+    }else{
+        $script:slides=@();$script:current=-1;$script:source=$null
+        $ui.Preview.Source=$null;$ui.CurrentLabel.Text='선택된 슬라이드 없음'
+        $ui.FileLabel.Text='파일을 불러와 주세요';$ui.FileLabel.ToolTip=$null
+        Rebuild-List -PreviewOnly
+    }
+    Rebuild-Tabs
+    $ui.Status.Text="탭 삭제 · $name · 원본 파일과 현재 송출 화면은 유지됩니다"
 }
 function Move-Tab([int]$offset) {
     $index = $script:documents.IndexOf($script:activeDocument)
@@ -383,6 +402,7 @@ $ui.Tabs.Add_SelectionChanged({
 })
 $ui.TabLeft.Add_Click({ Move-Tab -1 })
 $ui.TabRight.Add_Click({ Move-Tab 1 })
+$ui.DeleteTab.Add_Click({ Remove-ActiveTab })
 $ui.RenameTab.Add_Click({
     if (!$script:activeDocument) { return }
     $dlg = New-Object Windows.Window
