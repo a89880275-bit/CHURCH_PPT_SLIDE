@@ -74,6 +74,7 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
      <StackPanel>
       <TextBlock Text="현재 선택 / 송출 화면" Style="{DynamicResource SectionTitle}" Margin="0,0,0,14"/>
+      <Border Background="{DynamicResource SecondaryBackground}" CornerRadius="6" Padding="10,8" Margin="0,0,0,12"><TextBlock x:Name="OutputState" Text="● 송출 종료입니다." Foreground="{DynamicResource SecondaryText}" FontWeight="SemiBold" TextWrapping="Wrap"/></Border>
       <Viewbox Stretch="Uniform" StretchDirection="DownOnly"><Border Background="Black" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Width="304" Height="171" ClipToBounds="True"><Image x:Name="Preview" Stretch="Uniform"/></Border></Viewbox>
       <Border Background="{DynamicResource SecondaryBackground}" CornerRadius="6" Padding="10,8" Margin="0,10,0,20"><TextBlock x:Name="CurrentLabel" Text="선택된 슬라이드 없음" Foreground="{DynamicResource SecondaryText}" FontSize="12" TextWrapping="Wrap"/></Border>
       <TextBlock Text="송출 모니터" Style="{DynamicResource Caption}" Margin="0,0,0,8"/>
@@ -101,7 +102,7 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
 $script:window = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $window.FindName('ChurchLogo').Source = [Windows.Media.Imaging.BitmapImage]::new([uri](Join-Path $PSScriptRoot 'assets\church-ci-dark.png'))
 $script:ui = @{}
-foreach ($name in 'Open','OpenImages','OpenVideos','Library','Bulletin','PlayVideo','PauseVideo','RestartVideo','ReloadOne','ReloadRange','ReloadAll','FileLabel','Count','Slides','Preview','CurrentLabel','Monitors','Show','Stop','Black','Status','Tabs','RenameTab','TabLeft','TabRight','DeleteTab','PreviewZoom','ZoomLabel','ResetZoom') { $ui[$name] = $window.FindName($name) }
+foreach ($name in 'Open','OpenImages','OpenVideos','Library','Bulletin','PlayVideo','PauseVideo','RestartVideo','ReloadOne','ReloadRange','ReloadAll','FileLabel','Count','Slides','Preview','CurrentLabel','OutputState','Monitors','Show','Stop','Black','Status','Tabs','RenameTab','TabLeft','TabRight','DeleteTab','PreviewZoom','ZoomLabel','ResetZoom') { $ui[$name] = $window.FindName($name) }
 
 function Set-PreviewZoom([double]$percent) {
     $script:previewScale = [Math]::Max(50, [Math]::Min(200, $percent)) / 100.0
@@ -259,7 +260,20 @@ function Set-VideoPlayback([string]$action) {
     }
     Render-LiveOutput
 }
+function Update-OutputState {
+    if (!$script:output -or !$script:output.IsVisible) {
+        $ui.OutputState.Text = '● 송출 종료입니다.'
+        $ui.OutputState.Foreground = $window.FindResource('SecondaryText')
+    } elseif ($script:black) {
+        $ui.OutputState.Text = '● 검은 화면 적용 중입니다.'
+        $ui.OutputState.Foreground = [Windows.Media.Brushes]::Khaki
+    } else {
+        $ui.OutputState.Text = '● 송출 중입니다.'
+        $ui.OutputState.Foreground = $window.FindResource('Selection')
+    }
+}
 function Render-LiveOutput {
+    Update-OutputState
     if (!$script:output) { return }
     if ($script:liveVideo) {
         if (!$script:videoPlayer) {
@@ -369,7 +383,7 @@ function Import-Slides([string]$path, [int[]]$pages = @(), [switch]$NewTab) {
         $window.Cursor = $null
     }
 }
-function Stop-Output { Close-VideoPlayer; if ($script:output) { $script:output.Close(); $script:output = $null }; $ui.Status.Text = '송출 종료' }
+function Stop-Output { Close-VideoPlayer; if ($script:output) { $script:output.Close(); $script:output = $null }; Update-OutputState; $ui.Status.Text = '송출 종료' }
 function Handle-Key($e) {
     if ($e.Key -eq 'Escape') { Stop-Output; $e.Handled = $true; return }
     if ($e.Key -eq 'B') { $script:black = !$script:black; Update-Output -PreviewOnly; Render-LiveOutput; $e.Handled = $true; return }
@@ -494,7 +508,16 @@ $ui.Show.Add_Click({
         $output.ShowInTaskbar = $false; $output.WindowStartupLocation = 'Manual'
         $image = New-Object Windows.Controls.Image; $image.Stretch = 'Uniform'; $output.Content = $image
         $output.Add_PreviewKeyDown({ param($sender,$e) Handle-Key $e })
+        $output.Add_Closed({
+            param($sender,$e)
+            if ($script:output -eq $sender) {
+                Close-VideoPlayer
+                $script:output = $null
+                Update-OutputState
+            }
+        })
         $output.Show()
+        Update-OutputState
         # Native pixel coordinates remain accurate with mixed DPI monitors.
         $handle = (New-Object Windows.Interop.WindowInteropHelper $output).Handle
         $bounds = $target.Bounds
