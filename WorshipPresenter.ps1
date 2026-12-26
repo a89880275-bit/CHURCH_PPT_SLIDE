@@ -16,7 +16,7 @@ $script:liveDocument = $null
 $script:liveVideo = $null
 $script:videoPlayer = $null
 $script:videoPlaying = $false
-$script:previewScale = 1.2
+$script:previewScale = 1.3
 $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
 [void][IO.Directory]::CreateDirectory($script:cache)
 
@@ -27,20 +27,23 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
    <Setter Property="Width" Value="40"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="0,0,5,0"/>
   </Style>
   <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource CompactButton}">
-   <Setter Property="Padding" Value="10,7"/><Setter Property="Margin" Value="0,0,6,6"/>
+   <Setter Property="FontSize" Value="12"/><Setter Property="MinHeight" Value="28"/><Setter Property="Padding" Value="7,5"/><Setter Property="Margin" Value="0,0,4,0"/>
   </Style>
  </Window.Resources>
  <Grid Margin="16,10,16,10">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <Border Background="{DynamicResource HeaderBackground}" CornerRadius="12" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,0,0,1" Padding="12,10">
    <Grid x:Name="Header">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="460"/></Grid.ColumnDefinitions>
-    <StackPanel Margin="0,0,12,0">
+    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
       <Image x:Name="ChurchLogo" Width="60" Height="42" Margin="0,0,12,0" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" ToolTip="주내교회 CI"/>
       <StackPanel VerticalAlignment="Center"><TextBlock Text="JUNAE CHURCH" Foreground="{DynamicResource Selection}" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="주내교회 예배슬라이드" FontSize="22" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
      </StackPanel>
-     <WrapPanel>
+
+    </StackPanel>
+    <Viewbox x:Name="ToolbarView" Grid.Row="1" Grid.ColumnSpan="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,8,0,0"><StackPanel x:Name="MainToolbar" Orientation="Horizontal">
       <Button x:Name="Open" Style="{StaticResource ToolButton}" Background="{DynamicResource Accent}" Tag="primary" Content="PPT 불러오기"/>
       <Button x:Name="OpenImages" Style="{StaticResource ToolButton}" Content="이미지 조회"/>
       <Button x:Name="OpenVideos" Style="{StaticResource ToolButton}" Content="동영상 조회"/>
@@ -49,11 +52,10 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
       <Button x:Name="ReloadOne" Style="{StaticResource ToolButton}" Content="현재 페이지 새로고침" ToolTip="현재 페이지 새로고침" AutomationProperties.Name="현재 페이지 새로고침"/>
       <Button x:Name="ReloadRange" Style="{StaticResource ToolButton}" Content="일부 페이지 새로고침" ToolTip="일부 페이지 새로고침" AutomationProperties.Name="일부 페이지 새로고침"/>
       <Button x:Name="ReloadAll" Style="{StaticResource ToolButton}" Content="전체 새로고침" ToolTip="전체 새로고침" AutomationProperties.Name="전체 새로고침"/>
-     </WrapPanel>
-    </StackPanel>
+     </StackPanel></Viewbox>
     <Grid x:Name="OutputControls" Grid.Column="1" VerticalAlignment="Top" Margin="0,0,0,0">
      <Grid.ColumnDefinitions><ColumnDefinition Width="152"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <StackPanel Margin="0,0,12,0">
+     <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
       <Border Background="Black" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="6" Width="140" Height="79" ClipToBounds="True" ToolTip="선택한 슬라이드 미리보기">
        <Image x:Name="Preview" Stretch="Uniform"/>
       </Border>
@@ -92,9 +94,9 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
       <Border x:Name="ZoomPanel" Grid.Column="1" Background="{DynamicResource SecondaryBackground}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="10,3" Margin="12,0,0,0" MaxWidth="520" HorizontalAlignment="Right">
        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <TextBlock Text="미리보기 배율" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SecondaryText}"/>
-        <Slider x:Name="PreviewZoom" Grid.Column="1" Minimum="50" Maximum="200" Value="120" TickFrequency="10" SmallChange="10" LargeChange="25" IsSnapToTickEnabled="True" MinWidth="24" VerticalAlignment="Center" ToolTip="미리보기 크기 50%~200%"/>
-        <TextBlock x:Name="ZoomLabel" Grid.Column="2" Text="120%" FontSize="12" Width="38" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Selection}"/>
-        <Button x:Name="ResetZoom" Grid.Column="3" Style="{DynamicResource CompactButton}" Content="120%" ToolTip="기본 크기로 복원" Padding="7,3" MinHeight="26" Margin="0"/>
+        <Slider x:Name="PreviewZoom" Grid.Column="1" Minimum="50" Maximum="200" Value="130" TickFrequency="10" SmallChange="10" LargeChange="25" IsSnapToTickEnabled="True" MinWidth="24" VerticalAlignment="Center" ToolTip="미리보기 크기 50%~200%"/>
+        <TextBlock x:Name="ZoomLabel" Grid.Column="2" Text="130%" FontSize="12" Width="38" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Selection}"/>
+        <Button x:Name="ResetZoom" Grid.Column="3" Style="{DynamicResource CompactButton}" Content="130%" ToolTip="기본 크기로 복원" Padding="7,3" MinHeight="26" Margin="0"/>
        </Grid>
       </Border>
      </Grid>
@@ -130,8 +132,24 @@ function Set-PreviewZoom([double]$percent) {
         $panel.Children[0].Height = 120 * $script:previewScale
     }
 }
+# Share the compact header when the toolbar fits beside the output controls.
+# Narrow windows give the toolbar the full next row, without wrapping its buttons.
+$window.FindName('Header').Add_SizeChanged({
+    $header=$window.FindName('Header')
+    $toolbar=$window.FindName('ToolbarView')
+    $buttons=$window.FindName('MainToolbar')
+    $outputControls=$window.FindName('OutputControls')
+    $fitsBesideOutput=$buttons.DesiredSize.Width -le ($header.ActualWidth-472)
+    if($fitsBesideOutput){
+        [Windows.Controls.Grid]::SetColumnSpan($toolbar,1)
+        [Windows.Controls.Grid]::SetRowSpan($outputControls,2)
+    }else{
+        [Windows.Controls.Grid]::SetColumnSpan($toolbar,2)
+        [Windows.Controls.Grid]::SetRowSpan($outputControls,1)
+    }
+})
 $ui.PreviewZoom.Add_ValueChanged({ Set-PreviewZoom $ui.PreviewZoom.Value })
-$ui.ResetZoom.Add_Click({ $ui.PreviewZoom.Value = 120 })
+$ui.ResetZoom.Add_Click({ $ui.PreviewZoom.Value = 130 })
 
 function Save-ActiveDocument {
     if ($script:activeDocument) {

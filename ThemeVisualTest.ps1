@@ -50,7 +50,7 @@ try{
     $before=$slider.Value
     $track.Thumb.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(20,0))
     if($slider.Value -le $before){throw 'Themed slider drag failed'}
-    $slider.Value=120
+    $slider.Value=130
     Save-WindowImage $window 'main-1280.png'
     $b.Step.Focus()|Out-Null
     $script:bulletinWindow.UpdateLayout()
