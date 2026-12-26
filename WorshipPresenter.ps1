@@ -16,37 +16,72 @@ $script:liveDocument = $null
 $script:liveVideo = $null
 $script:videoPlayer = $null
 $script:videoPlaying = $false
-$script:previewScale = 1.5
+$script:previewScale = 1.2
 $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
 [void][IO.Directory]::CreateDirectory($script:cache)
 
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="주내교회 예배슬라이드" WindowState="Maximized" Width="1280" Height="840" MinWidth="980" MinHeight="650" Background="{DynamicResource AppBackground}" Foreground="{DynamicResource PrimaryText}" WindowStartupLocation="CenterScreen">
- <Grid Margin="20,12,20,16">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <Border Background="{DynamicResource HeaderBackground}" CornerRadius="12" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,0,0,1" Padding="12,0">
-   <Grid x:Name="Header" Height="64">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <StackPanel Orientation="Horizontal" Margin="0,0,24,0" VerticalAlignment="Center">
-     <Border Width="72" Height="48" Margin="0,0,16,0" ToolTip="주내교회 CI"><Image x:Name="ChurchLogo" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/></Border>
-     <StackPanel VerticalAlignment="Center"><TextBlock Text="JUNAE CHURCH" Foreground="{DynamicResource Selection}" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="주내교회 예배슬라이드" FontSize="24" FontWeight="Bold" Margin="0,3,0,0"/></StackPanel>
+ <Window.Resources>
+  <Style x:Key="OutputIcon" TargetType="Button" BasedOn="{StaticResource CompactButton}">
+   <Setter Property="Width" Value="40"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="0,0,5,0"/>
+  </Style>
+  <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource CompactButton}">
+   <Setter Property="Padding" Value="10,7"/><Setter Property="Margin" Value="0,0,6,6"/>
+  </Style>
+ </Window.Resources>
+ <Grid Margin="16,10,16,10">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Background="{DynamicResource HeaderBackground}" CornerRadius="12" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="0,0,0,1" Padding="12,10">
+   <Grid x:Name="Header">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="460"/></Grid.ColumnDefinitions>
+    <StackPanel Margin="0,0,12,0">
+     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+      <Image x:Name="ChurchLogo" Width="60" Height="42" Margin="0,0,12,0" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" ToolTip="주내교회 CI"/>
+      <StackPanel VerticalAlignment="Center"><TextBlock Text="JUNAE CHURCH" Foreground="{DynamicResource Selection}" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="주내교회 예배슬라이드" FontSize="22" FontWeight="Bold" Margin="0,2,0,0"/></StackPanel>
+     </StackPanel>
+     <WrapPanel>
+      <Button x:Name="Open" Style="{StaticResource ToolButton}" Background="{DynamicResource Accent}" Tag="primary" Content="PPT 불러오기"/>
+      <Button x:Name="OpenImages" Style="{StaticResource ToolButton}" Content="이미지 조회"/>
+      <Button x:Name="OpenVideos" Style="{StaticResource ToolButton}" Content="동영상 조회"/>
+      <Button x:Name="Bulletin" Style="{StaticResource ToolButton}" Content="PPT생성"/>
+      <Button x:Name="Library" Style="{StaticResource ToolButton}" Content="자료실 / 검색"/>
+      <Button x:Name="ReloadOne" Style="{StaticResource ToolButton}" Content="↻ 1" ToolTip="현재 페이지 새로고침" AutomationProperties.Name="현재 페이지 새로고침"/>
+      <Button x:Name="ReloadRange" Style="{StaticResource ToolButton}" Content="↻ …" ToolTip="일부 페이지 새로고침" AutomationProperties.Name="일부 페이지 새로고침"/>
+      <Button x:Name="ReloadAll" Style="{StaticResource ToolButton}" Content="↻" ToolTip="전체 새로고침" AutomationProperties.Name="전체 새로고침"/>
+     </WrapPanel>
     </StackPanel>
-    <TextBlock x:Name="FileLabel" Grid.Column="1" Text="PPT 파일을 불러와 예배를 준비하세요" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{DynamicResource Caption}" TextTrimming="CharacterEllipsis"/>
+    <Grid x:Name="OutputControls" Grid.Column="1" VerticalAlignment="Top" Margin="0,0,0,0">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="152"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <StackPanel Margin="0,0,12,0">
+      <Border Background="Black" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="6" Width="140" Height="79" ClipToBounds="True" ToolTip="선택한 슬라이드 미리보기">
+       <Image x:Name="Preview" Stretch="Uniform"/>
+      </Border>
+      <TextBlock x:Name="CurrentLabel" Text="선택된 슬라이드 없음" FontSize="11" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+     </StackPanel>
+     <StackPanel Grid.Column="1">
+      <Grid Margin="0,0,0,10">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="124"/></Grid.ColumnDefinitions>
+       <TextBlock x:Name="OutputState" Text="● 송출 종료입니다." FontSize="12" Foreground="{DynamicResource SecondaryText}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+       <ComboBox x:Name="Monitors" Grid.Column="1" ToolTip="송출 모니터 선택" AutomationProperties.Name="송출 모니터 선택" Margin="0" MinHeight="30" Padding="6,4" FontSize="11"/>
+      </Grid>
+      <StackPanel Orientation="Horizontal">
+       <Button x:Name="Show" Style="{StaticResource OutputIcon}" Background="{DynamicResource Accent}" Tag="primary" ToolTip="전체화면 송출" AutomationProperties.Name="전체화면 송출"><Viewbox Width="18" Height="18"><Path Data="M 2,8 L 2,2 8,2 M 16,2 L 22,2 22,8 M 22,16 L 22,22 16,22 M 8,22 L 2,22 2,16 M 2,2 L 9,9 M 22,2 L 15,9 M 22,22 L 15,15 M 2,22 L 9,15" Stroke="White" StrokeThickness="1.8"/></Viewbox></Button>
+       <Button x:Name="Stop" Style="{StaticResource OutputIcon}" Background="#4B303D" ToolTip="송출 종료 · Esc" AutomationProperties.Name="송출 종료"><Rectangle Width="15" Height="15" Fill="White" RadiusX="1" RadiusY="1"/></Button>
+       <Button x:Name="Black" Style="{StaticResource OutputIcon}" Background="{DynamicResource AppBackground}" ToolTip="검은 화면 전환 · B" AutomationProperties.Name="검은 화면"><Rectangle Width="19" Height="13" Fill="Black" Stroke="White" StrokeThickness="1.5"/></Button>
+       <Button x:Name="PlayVideo" Style="{StaticResource OutputIcon}" ToolTip="동영상 재생" AutomationProperties.Name="동영상 재생"><Path Data="M 1,0 L 1,18 15,9 Z" Width="15" Height="18" Stroke="White" StrokeThickness="1.5" Fill="Transparent"/></Button>
+       <Button x:Name="PauseVideo" Style="{StaticResource OutputIcon}" ToolTip="동영상 일시정지" AutomationProperties.Name="동영상 일시정지"><Path Data="M 3,0 L 3,17 M 12,0 L 12,17" Width="15" Height="17" Stroke="White" StrokeThickness="3"/></Button>
+       <Button x:Name="RestartVideo" Style="{StaticResource OutputIcon}" Margin="0" ToolTip="동영상 처음부터" AutomationProperties.Name="동영상 처음부터"><Viewbox Width="18" Height="18"><Path Data="M 20,7 A 9,9 0 1 0 21,16 M 20,1 L 20,8 13,8" Stroke="White" StrokeThickness="1.8" StrokeLineJoin="Round"/></Viewbox></Button>
+      </StackPanel>
+      <UniformGrid Columns="6" Margin="0,3,0,0" Width="270" HorizontalAlignment="Left">
+       <TextBlock Text="송출" FontSize="10" HorizontalAlignment="Center"/><TextBlock Text="종료" FontSize="10" HorizontalAlignment="Center"/><TextBlock Text="검은 화면" FontSize="10" HorizontalAlignment="Center"/><TextBlock Text="재생" FontSize="10" HorizontalAlignment="Center"/><TextBlock Text="일시정지" FontSize="10" HorizontalAlignment="Center"/><TextBlock Text="처음부터" FontSize="10" HorizontalAlignment="Center"/>
+      </UniformGrid>
+     </StackPanel>
+    </Grid>
    </Grid>
   </Border>
-  <WrapPanel Grid.Row="1" Margin="0,14,0,8">
-   <Button x:Name="Open" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,8"><StackPanel Orientation="Horizontal"><Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Data="M 2,5 L 9,5 11,8 22,8 22,20 2,20 Z M 2,8 L 11,8" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round"/></Viewbox><TextBlock Text="PPT 불러오기" Foreground="White"/></StackPanel></Button>
-   <Button x:Name="OpenImages" Margin="0,0,8,8"><StackPanel Orientation="Horizontal"><Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Data="M 3,3 L 21,3 21,21 3,21 Z M 3,17 L 9,11 14,16 17,13 21,17 M 14,7 L 15,7" Stroke="#A3B4C8" StrokeThickness="1.7" StrokeLineJoin="Round"/></Viewbox><TextBlock Text="이미지 조회"/></StackPanel></Button>
-   <Button x:Name="OpenVideos" Margin="0,0,8,8"><StackPanel Orientation="Horizontal"><Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Data="M 3,3 L 21,3 21,21 3,21 Z M 10,8 L 17,12 10,16 Z" Stroke="#A3B4C8" StrokeThickness="1.7" StrokeLineJoin="Round"/></Viewbox><TextBlock Text="동영상 조회"/></StackPanel></Button>
-   <Button x:Name="Bulletin" Content="PPT생성" Margin="0,0,8,8"/>
-   <Button x:Name="Library" Content="자료실 / 검색" Margin="0,0,16,8"/>
-   <Button x:Name="ReloadOne" Content="현재 페이지 새로고침" Margin="0,0,8,8"/>
-   <Button x:Name="ReloadRange" Content="일부 페이지 새로고침" Margin="0,0,8,8"/>
-   <Button x:Name="ReloadAll" Content="전체 새로고침" Margin="0,0,0,8"/>
-  </WrapPanel>
-  <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
-   <Border x:Name="SlidesPanel" Style="{DynamicResource Card}" Margin="0,0,16,0">
-    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Border x:Name="SlidesPanel" Grid.Row="1" Style="{DynamicResource Card}" Padding="12" Margin="0,10,0,0">
+   <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      <ListBox x:Name="Tabs" BorderThickness="0" Padding="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" MinHeight="4" Margin="0,0,0,12">
       <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="0,0,6,0"/><Setter Property="Background" Value="{DynamicResource SecondaryBackground}"/></Style></ListBox.ItemContainerStyle>
@@ -54,12 +89,12 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
      <Grid Grid.Row="1" Margin="0,0,0,14">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="RenameTab" Style="{DynamicResource CompactButton}" Content="탭 이름 변경"/><Button x:Name="TabLeft" Style="{DynamicResource CompactButton}" Content="← 탭 이동"/><Button x:Name="TabRight" Style="{DynamicResource CompactButton}" Content="탭 이동 →"/><Button x:Name="DeleteTab" Style="{DynamicResource CompactButton}" Content="탭 삭제" ToolTip="선택한 탭만 닫습니다. 원본 파일과 현재 송출 화면은 유지됩니다." Margin="0"/></StackPanel>
-      <Border x:Name="ZoomPanel" Grid.Column="1" Background="{DynamicResource SecondaryBackground}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="10,3" Margin="12,0,0,0" MaxWidth="520">
+      <Border x:Name="ZoomPanel" Grid.Column="1" Background="{DynamicResource SecondaryBackground}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="10,3" Margin="12,0,0,0" MaxWidth="520" HorizontalAlignment="Right">
        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <TextBlock Text="미리보기 배율" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SecondaryText}"/>
-        <Slider x:Name="PreviewZoom" Grid.Column="1" Minimum="50" Maximum="200" Value="150" TickFrequency="10" SmallChange="10" LargeChange="25" IsSnapToTickEnabled="True" MinWidth="24" VerticalAlignment="Center" ToolTip="미리보기 크기 50%~200%"/>
-        <TextBlock x:Name="ZoomLabel" Grid.Column="2" Text="150%" FontSize="12" Width="38" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Selection}"/>
-        <Button x:Name="ResetZoom" Grid.Column="3" Style="{DynamicResource CompactButton}" Content="150%" ToolTip="기본 크기로 복원" Padding="7,3" MinHeight="26" Margin="0"/>
+        <Slider x:Name="PreviewZoom" Grid.Column="1" Minimum="50" Maximum="200" Value="120" TickFrequency="10" SmallChange="10" LargeChange="25" IsSnapToTickEnabled="True" MinWidth="24" VerticalAlignment="Center" ToolTip="미리보기 크기 50%~200%"/>
+        <TextBlock x:Name="ZoomLabel" Grid.Column="2" Text="120%" FontSize="12" Width="38" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Selection}"/>
+        <Button x:Name="ResetZoom" Grid.Column="3" Style="{DynamicResource CompactButton}" Content="120%" ToolTip="기본 크기로 복원" Padding="7,3" MinHeight="26" Margin="0"/>
        </Grid>
       </Border>
      </Grid>
@@ -68,31 +103,13 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
       <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Padding" Value="6"/><Setter Property="Margin" Value="5"/><Setter Property="Background" Value="{DynamicResource PanelBackground}"/></Style></ListBox.ItemContainerStyle>
      </ListBox>
-    </Grid>
-   </Border>
-   <Border Grid.Column="1" Style="{DynamicResource Card}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-     <StackPanel>
-      <TextBlock Text="현재 선택 / 송출 화면" Style="{DynamicResource SectionTitle}" Margin="0,0,0,14"/>
-      <Border Background="{DynamicResource SecondaryBackground}" CornerRadius="6" Padding="10,8" Margin="0,0,0,12"><TextBlock x:Name="OutputState" Text="● 송출 종료입니다." Foreground="{DynamicResource SecondaryText}" FontWeight="SemiBold" TextWrapping="Wrap"/></Border>
-      <Viewbox Stretch="Uniform" StretchDirection="DownOnly"><Border Background="Black" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Width="304" Height="171" ClipToBounds="True"><Image x:Name="Preview" Stretch="Uniform"/></Border></Viewbox>
-      <Border Background="{DynamicResource SecondaryBackground}" CornerRadius="6" Padding="10,8" Margin="0,10,0,20"><TextBlock x:Name="CurrentLabel" Text="선택된 슬라이드 없음" Foreground="{DynamicResource SecondaryText}" FontSize="12" TextWrapping="Wrap"/></Border>
-      <TextBlock Text="송출 모니터" Style="{DynamicResource Caption}" Margin="0,0,0,8"/>
-      <ComboBox x:Name="Monitors" Margin="0,0,0,12"/>
-      <Grid Margin="0,0,0,20"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Button x:Name="Show" Content="전체화면 송출" Style="{DynamicResource PrimaryButton}" Padding="8,9" Margin="0,0,8,0"/><Button x:Name="Stop" Grid.Column="1" Content="송출 종료" Style="{DynamicResource DangerButton}" Padding="8,9" Margin="0"/></Grid>
-      <Border Height="1" Background="{DynamicResource PanelBorder}" Margin="0,0,0,18"/>
-      <TextBlock Text="동영상 재생" Style="{DynamicResource Caption}" Margin="0,0,0,10"/>
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Button x:Name="PlayVideo" Content="▶ 재생" Padding="6,8" Margin="0,0,6,0"/><Button x:Name="PauseVideo" Grid.Column="1" Content="Ⅱ 일시정지" Padding="6,8" Margin="0,0,6,0"/><Button x:Name="RestartVideo" Grid.Column="2" Content="처음부터" Padding="6,8" Margin="0"/></Grid>
-      <Button x:Name="Black" Content="검은 화면  ·  B" Background="{DynamicResource AppBackground}" BorderBrush="{DynamicResource PanelBorder}" Margin="0,12,0,0"/>
-      <TextBlock Text="선택한 페이지는 송출 중 즉시 반영됩니다.&#10;수정한 파일은 저장 후 새로고침하세요." Style="{DynamicResource Caption}" TextWrapping="Wrap" LineHeight="21" Margin="0,16,0,0"/>
-     </StackPanel>
-    </ScrollViewer>
-   </Border>
-  </Grid>
-  <Border Grid.Row="3" Background="{DynamicResource HeaderBackground}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0">
-   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <DockPanel VerticalAlignment="Center"><Ellipse DockPanel.Dock="Left" Width="6" Height="6" Fill="{DynamicResource Accent}" Margin="0,0,8,0"/><TextBlock x:Name="Status" Text="준비됨 · PowerPoint 정지 이미지 송출" FontSize="12" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis"/></DockPanel>
-    <TextBlock Grid.Column="1" Text="← → / ↑ ↓  이동    Home / End  처음·마지막    B  검은 화면    Esc  송출 종료" FontSize="11" Foreground="{DynamicResource MutedText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="16,0,0,0"/>
+   </Grid>
+  </Border>
+  <Border Grid.Row="2" Background="{DynamicResource HeaderBackground}" BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,8,0,0">
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <TextBlock x:Name="Status" Text="준비됨 · PowerPoint 정지 이미지 송출" FontSize="11" Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+    <TextBlock x:Name="FileLabel" Grid.Column="1" Text="파일을 불러와 주세요" FontSize="11" Foreground="{DynamicResource MutedText}" TextTrimming="CharacterEllipsis" Margin="10,0" VerticalAlignment="Center"/>
+    <TextBlock Grid.Column="2" Text="← → 이동   B 검은 화면   Esc 송출 종료" FontSize="11" Foreground="{DynamicResource MutedText}" VerticalAlignment="Center"/>
    </Grid>
   </Border>
  </Grid>
@@ -114,7 +131,7 @@ function Set-PreviewZoom([double]$percent) {
     }
 }
 $ui.PreviewZoom.Add_ValueChanged({ Set-PreviewZoom $ui.PreviewZoom.Value })
-$ui.ResetZoom.Add_Click({ $ui.PreviewZoom.Value = 150 })
+$ui.ResetZoom.Add_Click({ $ui.PreviewZoom.Value = 120 })
 
 function Save-ActiveDocument {
     if ($script:activeDocument) {

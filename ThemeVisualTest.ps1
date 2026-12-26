@@ -12,6 +12,7 @@ function Save-WindowImage($target,[string]$name){
     $stream=[IO.File]::Create((Join-Path $folder $name));try{$encoder.Save($stream)}finally{$stream.Dispose()}
 }
 try{
+    $window.WindowState='Normal'
     $window.Show()
     Save-WindowImage $window 'main-empty.png'
     $hymn=@(Find-LibraryItems '40' '찬송가')[0]
@@ -49,7 +50,7 @@ try{
     $before=$slider.Value
     $track.Thumb.RaiseEvent([Windows.Controls.Primitives.DragDeltaEventArgs]::new(20,0))
     if($slider.Value -le $before){throw 'Themed slider drag failed'}
-    $slider.Value=150
+    $slider.Value=120
     Save-WindowImage $window 'main-1280.png'
     $b.Step.Focus()|Out-Null
     $script:bulletinWindow.UpdateLayout()
