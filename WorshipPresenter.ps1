@@ -46,9 +46,9 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
       <Button x:Name="OpenVideos" Style="{StaticResource ToolButton}" Content="동영상 조회"/>
       <Button x:Name="Bulletin" Style="{StaticResource ToolButton}" Content="PPT생성"/>
       <Button x:Name="Library" Style="{StaticResource ToolButton}" Content="자료실 / 검색"/>
-      <Button x:Name="ReloadOne" Style="{StaticResource ToolButton}" Content="↻ 1" ToolTip="현재 페이지 새로고침" AutomationProperties.Name="현재 페이지 새로고침"/>
-      <Button x:Name="ReloadRange" Style="{StaticResource ToolButton}" Content="↻ …" ToolTip="일부 페이지 새로고침" AutomationProperties.Name="일부 페이지 새로고침"/>
-      <Button x:Name="ReloadAll" Style="{StaticResource ToolButton}" Content="↻" ToolTip="전체 새로고침" AutomationProperties.Name="전체 새로고침"/>
+      <Button x:Name="ReloadOne" Style="{StaticResource ToolButton}" Content="현재 페이지 새로고침" ToolTip="현재 페이지 새로고침" AutomationProperties.Name="현재 페이지 새로고침"/>
+      <Button x:Name="ReloadRange" Style="{StaticResource ToolButton}" Content="일부 페이지 새로고침" ToolTip="일부 페이지 새로고침" AutomationProperties.Name="일부 페이지 새로고침"/>
+      <Button x:Name="ReloadAll" Style="{StaticResource ToolButton}" Content="전체 새로고침" ToolTip="전체 새로고침" AutomationProperties.Name="전체 새로고침"/>
      </WrapPanel>
     </StackPanel>
     <Grid x:Name="OutputControls" Grid.Column="1" VerticalAlignment="Top" Margin="0,0,0,0">
