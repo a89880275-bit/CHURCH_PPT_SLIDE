@@ -47,6 +47,7 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
       <Button x:Name="Open" Style="{StaticResource ToolButton}" Background="{DynamicResource Accent}" Tag="primary" Content="PPT 불러오기"/>
       <Button x:Name="OpenImages" Style="{StaticResource ToolButton}" Content="이미지 조회"/>
       <Button x:Name="OpenVideos" Style="{StaticResource ToolButton}" Content="동영상 조회"/>
+      <Button x:Name="QuickSend" Style="{StaticResource ToolButton}" Background="{DynamicResource Accent}" Tag="primary" Content="빠른송출" ToolTip="찬송가·말씀봉독 검색 후 바로 송출"/>
       <Button x:Name="Bulletin" Style="{StaticResource ToolButton}" Content="PPT생성"/>
       <Button x:Name="Library" Style="{StaticResource ToolButton}" Content="자료실 / 검색"/>
       <Button x:Name="ReloadOne" Style="{StaticResource ToolButton}" Content="현재 페이지 새로고침" ToolTip="현재 페이지 새로고침" AutomationProperties.Name="현재 페이지 새로고침"/>
@@ -121,7 +122,7 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
 $script:window = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $window.FindName('ChurchLogo').Source = [Windows.Media.Imaging.BitmapImage]::new([uri](Join-Path $PSScriptRoot 'assets\church-ci-dark.png'))
 $script:ui = @{}
-foreach ($name in 'Open','OpenImages','OpenVideos','Library','Bulletin','PlayVideo','PauseVideo','RestartVideo','ReloadOne','ReloadRange','ReloadAll','FileLabel','Count','Slides','Preview','CurrentLabel','OutputState','Monitors','Show','Stop','Black','Status','Tabs','RenameTab','TabLeft','TabRight','DeleteTab','PreviewZoom','ZoomLabel','ResetZoom') { $ui[$name] = $window.FindName($name) }
+foreach ($name in 'Open','OpenImages','OpenVideos','QuickSend','Library','Bulletin','PlayVideo','PauseVideo','RestartVideo','ReloadOne','ReloadRange','ReloadAll','FileLabel','Count','Slides','Preview','CurrentLabel','OutputState','Monitors','Show','Stop','Black','Status','Tabs','RenameTab','TabLeft','TabRight','DeleteTab','PreviewZoom','ZoomLabel','ResetZoom') { $ui[$name] = $window.FindName($name) }
 
 function Set-PreviewZoom([double]$percent) {
     $script:previewScale = [Math]::Max(50, [Math]::Min(200, $percent)) / 100.0
@@ -607,6 +608,8 @@ public static class WorshipNative {
 $ui.Library.Add_Click({ Show-WorshipLibrary })
 . (Join-Path $PSScriptRoot 'BulletinGenerator.ps1')
 $ui.Bulletin.Add_Click({ Show-BulletinGenerator })
+. (Join-Path $PSScriptRoot 'QuickSend.ps1')
+$ui.QuickSend.Add_Click({ Show-QuickSend })
 Refresh-Monitors
 Rebuild-Tabs
 $window.Add_Closed({ Stop-Output; if (Test-Path -LiteralPath $script:cache) { Remove-Item -LiteralPath $script:cache -Recurse -Force -ErrorAction SilentlyContinue } })

@@ -7,7 +7,7 @@ $payload=Join-Path $build 'payload'
 $package=Join-Path $build 'package'
 $dist=Join-Path $root 'dist'
 foreach($dir in @($payload,$package,$dist)){[void][IO.Directory]::CreateDirectory($dir)}
-$files=@('Start-Worship.bat','WorshipPresenter.ps1','WorshipTheme.ps1','WorshipTheme.xaml','WorshipLibrary.ps1','WorshipBible.ps1','BulletinGenerator.ps1','WorshipProject.ps1','GenerationProgress.cs','HwpTextReader.cs','Import-BibleArchive.ps1','Import-HymnArchive.ps1','README.md')
+$files=@('Start-Worship.bat','WorshipPresenter.ps1','WorshipTheme.ps1','WorshipTheme.xaml','WorshipLibrary.ps1','QuickSend.ps1','WorshipBible.ps1','BulletinGenerator.ps1','WorshipProject.ps1','GenerationProgress.cs','HwpTextReader.cs','Import-BibleArchive.ps1','Import-HymnArchive.ps1','README.md')
 foreach($file in $files){Copy-Item -LiteralPath (Join-Path $root $file) -Destination $payload}
 foreach($dir in @('assets','templates')){Copy-Item -LiteralPath (Join-Path $root $dir) -Destination $payload -Recurse}
 [void][IO.Directory]::CreateDirectory((Join-Path $payload 'data'))
