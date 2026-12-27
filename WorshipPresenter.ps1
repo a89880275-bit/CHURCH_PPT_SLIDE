@@ -26,8 +26,13 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
   <Style x:Key="OutputIcon" TargetType="Button" BasedOn="{StaticResource CompactButton}">
    <Setter Property="Width" Value="40"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="0,0,5,0"/>
   </Style>
-  <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource CompactButton}">
-   <Setter Property="FontSize" Value="12"/><Setter Property="MinHeight" Value="28"/><Setter Property="Padding" Value="7,5"/><Setter Property="Margin" Value="0,0,4,0"/>
+  <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource OutputIcon}">
+   <Setter Property="Margin" Value="0"/><Setter Property="HorizontalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="ToolCaption" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="10"/><Setter Property="Foreground" Value="{DynamicResource SecondaryText}"/>
+   <Setter Property="TextAlignment" Value="Center"/><Setter Property="Margin" Value="0,4,0,0"/>
+   <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Height" Value="26"/>
   </Style>
  </Window.Resources>
  <Grid Margin="16,10,16,10">
@@ -44,15 +49,60 @@ $script:cache = Join-Path $env:TEMP ('WorshipPresenter-' + [guid]::NewGuid())
 
     </StackPanel>
     <Viewbox x:Name="ToolbarView" Grid.Row="1" Grid.ColumnSpan="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,8,0,0"><StackPanel x:Name="MainToolbar" Orientation="Horizontal">
-      <Button x:Name="Open" Style="{StaticResource ToolButton}" Background="{DynamicResource Accent}" Tag="primary" Content="PPT 불러오기"/>
-      <Button x:Name="OpenImages" Style="{StaticResource ToolButton}" Content="이미지 조회"/>
-      <Button x:Name="OpenVideos" Style="{StaticResource ToolButton}" Content="동영상 조회"/>
-      <Button x:Name="QuickSend" Style="{StaticResource ToolButton}" Background="{DynamicResource Accent}" Tag="primary" Content="빠른송출" ToolTip="찬송가·말씀봉독 검색 후 바로 송출"/>
-      <Button x:Name="Bulletin" Style="{StaticResource ToolButton}" Content="PPT생성"/>
-      <Button x:Name="Library" Style="{StaticResource ToolButton}" Content="자료실 / 검색"/>
-      <Button x:Name="ReloadOne" Style="{StaticResource ToolButton}" Content="현재 페이지 새로고침" ToolTip="현재 페이지 새로고침" AutomationProperties.Name="현재 페이지 새로고침"/>
-      <Button x:Name="ReloadRange" Style="{StaticResource ToolButton}" Content="일부 페이지 새로고침" ToolTip="일부 페이지 새로고침" AutomationProperties.Name="일부 페이지 새로고침"/>
-      <Button x:Name="ReloadAll" Style="{StaticResource ToolButton}" Content="전체 새로고침" ToolTip="전체 새로고침" AutomationProperties.Name="전체 새로고침"/>
+      <StackPanel Width="72">
+       <Button x:Name="Open" Style="{StaticResource ToolButton}" ToolTip="PPT 불러오기" AutomationProperties.Name="PPT 불러오기" Background="{DynamicResource Accent}" Tag="primary">
+        <Viewbox Width="18" Height="18"><Path Data="M 2,5 L 9,5 11,8 22,8 22,20 2,20 Z M 2,8 L 11,8" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="PPT 불러오기"/>
+      </StackPanel>
+      <StackPanel Width="72">
+       <Button x:Name="OpenImages" Style="{StaticResource ToolButton}" ToolTip="이미지 조회" AutomationProperties.Name="이미지 조회">
+        <Viewbox Width="18" Height="18"><Path Data="M 3,3 L 21,3 21,21 3,21 Z M 3,17 L 9,11 14,16 17,13 21,17 M 14,7 L 16,7" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="이미지 조회"/>
+      </StackPanel>
+      <StackPanel Width="72">
+       <Button x:Name="OpenVideos" Style="{StaticResource ToolButton}" ToolTip="동영상 조회" AutomationProperties.Name="동영상 조회">
+        <Viewbox Width="18" Height="18"><Path Data="M 3,3 L 21,3 21,21 3,21 Z M 10,8 L 17,12 10,16 Z" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="동영상 조회"/>
+      </StackPanel>
+      <StackPanel Width="72">
+       <Button x:Name="QuickSend" Style="{StaticResource ToolButton}" ToolTip="빠른송출 · 찬송가·말씀봉독 검색 후 송출" AutomationProperties.Name="빠른송출 · 찬송가·말씀봉독 검색 후 송출" Background="{DynamicResource Accent}" Tag="primary">
+        <Viewbox Width="18" Height="18"><Path Data="M 13,1 L 4,13 11,13 9,23 20,9 13,9 Z" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="빠른송출"/>
+      </StackPanel>
+      <StackPanel Width="72">
+       <Button x:Name="Bulletin" Style="{StaticResource ToolButton}" ToolTip="PPT 생성" AutomationProperties.Name="PPT 생성">
+        <Viewbox Width="18" Height="18"><Path Data="M 3,2 L 15,2 20,7 20,13 M 3,2 L 3,22 12,22 M 15,2 L 15,7 20,7 M 13,18 L 23,18 M 18,13 L 18,23" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="PPT 생성"/>
+      </StackPanel>
+      <StackPanel Width="72">
+       <Button x:Name="Library" Style="{StaticResource ToolButton}" ToolTip="자료실 / 검색" AutomationProperties.Name="자료실 / 검색">
+        <Viewbox Width="18" Height="18"><Path Data="M 2,4 L 9,4 12,7 15,4 22,4 22,14 M 2,4 L 2,19 9,19 12,22 M 12,7 L 12,13 M 19,13 A 4,4 0 1 0 19,21 A 4,4 0 1 0 19,13 M 22,20 L 25,24" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="자료실 / 검색"/>
+      </StackPanel>
+      <StackPanel Width="72">
+       <Button x:Name="ReloadOne" Style="{StaticResource ToolButton}" ToolTip="현재 페이지 새로고침" AutomationProperties.Name="현재 페이지 새로고침">
+        <Viewbox Width="18" Height="18"><Path Data="M 4,2 L 14,2 20,8 20,22 4,22 Z M 14,2 L 14,8 20,8 M 15,13 A 4,4 0 1 0 16,18 M 15,10 L 15,14 11,14" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="현재 페이지&#10;새로고침"/>
+      </StackPanel>
+      <StackPanel Width="72">
+       <Button x:Name="ReloadRange" Style="{StaticResource ToolButton}" ToolTip="일부 페이지 새로고침" AutomationProperties.Name="일부 페이지 새로고침">
+        <Viewbox Width="18" Height="18"><Path Data="M 2,6 L 2,23 16,23 M 6,2 L 17,2 22,7 22,19 6,19 Z M 17,2 L 17,7 22,7 M 17,10 A 4,4 0 1 0 18,15 M 17,8 L 17,11 14,11" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="일부 페이지&#10;새로고침"/>
+      </StackPanel>
+      <StackPanel Width="72">
+       <Button x:Name="ReloadAll" Style="{StaticResource ToolButton}" ToolTip="전체 새로고침" AutomationProperties.Name="전체 새로고침">
+        <Viewbox Width="18" Height="18"><Path Data="M 20,7 A 9,9 0 0 0 4,6 M 4,1 L 4,7 10,7 M 4,17 A 9,9 0 0 0 20,18 M 20,23 L 20,17 14,17" Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+       </Button>
+       <TextBlock Style="{StaticResource ToolCaption}" Text="전체 새로고침"/>
+      </StackPanel>
      </StackPanel></Viewbox>
     <Grid x:Name="OutputControls" Grid.Column="1" VerticalAlignment="Top" Margin="0,0,0,0">
      <Grid.ColumnDefinitions><ColumnDefinition Width="152"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
