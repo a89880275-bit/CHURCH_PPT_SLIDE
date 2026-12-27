@@ -601,6 +601,7 @@ using System;
 using System.Runtime.InteropServices;
 public static class WorshipNative {
  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+ [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int command);
  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 }
 '@
@@ -613,11 +614,11 @@ $ui.QuickSend.Add_Click({ Show-QuickSend })
 Refresh-Monitors
 Rebuild-Tabs
 $window.Add_Closed({ Stop-Output; if (Test-Path -LiteralPath $script:cache) { Remove-Item -LiteralPath $script:cache -Recurse -Force -ErrorAction SilentlyContinue } })
-# Keep the PowerShell console available for errors, behind the operator window.
+# Hide the launcher console after the operator window is ready.
 $window.Add_ContentRendered({
     $consoleHandle=[WorshipNative]::GetConsoleWindow()
     if($consoleHandle -ne [IntPtr]::Zero){
-        [void][WorshipNative]::SetWindowPos($consoleHandle,[IntPtr]1,0,0,0,0,0x0013)
+        [void][WorshipNative]::ShowWindow($consoleHandle,0)
     }
     [void]$window.Activate()
 })
