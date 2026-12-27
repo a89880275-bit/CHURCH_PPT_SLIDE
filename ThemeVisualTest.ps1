@@ -16,7 +16,7 @@ try{
     $window.Show()
     foreach($name in @('Open','OpenImages','OpenVideos','QuickSend','Bulletin','Library','ReloadOne','ReloadRange','ReloadAll')){
         $button=$ui[$name]
-        if($button.Content -isnot [Windows.Controls.Viewbox] -or $button.Width -ne 40 -or $button.Height -ne 36){throw ('Toolbar icon mismatch: '+$name)}
+        if($button.Content -isnot [Windows.Controls.Viewbox] -or $button.Width -ne 52 -or $button.Height -ne 48){throw ('Toolbar icon mismatch: '+$name)}
         if(!$button.ToolTip -or $button.Parent.Children[1] -isnot [Windows.Controls.TextBlock]){throw ('Missing toolbar caption: '+$name)}
     }
     Save-WindowImage $window 'main-empty.png'
