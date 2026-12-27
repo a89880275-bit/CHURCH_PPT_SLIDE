@@ -365,10 +365,23 @@ function Rebuild-List([switch]$PreviewOnly) {
     Update-Output -PreviewOnly:$PreviewOnly
 }
 function Import-Slides([string]$path, [int[]]$pages = @(), [switch]$NewTab) {
-    $app = $null; $deck = $null
+    $app = $null; $deck = $null; $loadingProgress = $null
+    $wasEnabled = $window.IsEnabled
     $window.Cursor = [Windows.Input.Cursors]::Wait
     $ui.Status.Text = 'PowerPoint에서 슬라이드를 불러오는 중…'
     try {
+        if (!('WorshipGenerationProgress' -as [type])) {
+            Add-Type -Path (Join-Path $PSScriptRoot 'GenerationProgress.cs') -ReferencedAssemblies @('System', 'WindowsBase', 'PresentationCore', 'PresentationFramework', 'System.Xaml')
+        }
+        $ownerHandle = [Windows.Interop.WindowInteropHelper]::new($window).Handle
+        $loadingProgress = [WorshipGenerationProgress]::new(
+            $ownerHandle,
+            ($window.Left + ($window.ActualWidth - 380) / 2),
+            ($window.Top + ($window.ActualHeight - 170) / 2),
+            'PPT 불러오는 중…',
+            ('파일 여는 중 · ' + [IO.Path]::GetFileName($path))
+        )
+        $window.IsEnabled = $false
         # Export into a new directory, then commit only after every requested page succeeds.
         $folder = Join-Path $script:cache ([guid]::NewGuid().ToString())
         [void][IO.Directory]::CreateDirectory($folder)
@@ -379,6 +392,8 @@ function Import-Slides([string]$path, [int[]]$pages = @(), [switch]$NewTab) {
         if ($pages.Count -and $count -ne $slides.Count) { throw '슬라이드 수가 변경되었습니다. 순서와 페이지 번호를 맞추려면 전체 새로고침을 사용하세요.' }
         $targets = $(if ($pages.Count) { $pages } else { 1..$count })
         foreach ($p in $targets) { if ($p -lt 1 -or $p -gt $count) { throw "페이지 범위를 확인하세요: $p (총 $count 장)" } }
+        $completed = 0
+        $loadingProgress.Report("슬라이드 변환 중 · 0 / $($targets.Count)장", 0, $targets.Count)
         $pending = @{}
         $width = 1920
         $height = [int][Math]::Round($width * $deck.PageSetup.SlideHeight / $deck.PageSetup.SlideWidth)
@@ -387,7 +402,10 @@ function Import-Slides([string]$path, [int[]]$pages = @(), [switch]$NewTab) {
             $slide = $deck.Slides.Item($p)
             try { $slide.Export($file, 'PNG', $width, $height) } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($slide) }
             $pending[$p] = [pscustomobject]@{ Image = (Read-Bitmap $file) }
+            $completed++
+            $loadingProgress.Report("슬라이드 변환 중 · $completed / $($targets.Count)장", $completed, $targets.Count)
         }
+        $loadingProgress.Report('미리보기를 준비하는 중…', 0, 0)
         if ($NewTab -or !$script:activeDocument) {
             Save-ActiveDocument
             $document = [pscustomobject]@{
@@ -412,10 +430,23 @@ function Import-Slides([string]$path, [int[]]$pages = @(), [switch]$NewTab) {
         Rebuild-List -PreviewOnly:($NewTab -or $script:liveDocument -ne $script:activeDocument)
         $ui.Status.Text = "불러오기 완료 · $($targets.Count)장 · $(Get-Date -Format 'HH:mm:ss')"
     } finally {
-        if ($deck) { $deck.Close(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($deck) }
-        # Do not Quit: PowerPoint may share an existing user session.
-        if ($app) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($app) }
-        $window.Cursor = $null
+        try {
+            if ($deck) {
+                try { $deck.Close() } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($deck) }
+            }
+        } finally {
+            try {
+                # Do not Quit: PowerPoint may share an existing user session.
+                if ($app) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($app) }
+            } finally {
+                try {
+                    if ($loadingProgress) { $loadingProgress.Dispose() }
+                } finally {
+                    $window.IsEnabled = $wasEnabled
+                    $window.Cursor = $null
+                }
+            }
+        }
     }
 }
 function Stop-Output { Close-VideoPlayer; if ($script:output) { $script:output.Close(); $script:output = $null }; Update-OutputState; $ui.Status.Text = '송출 종료' }
