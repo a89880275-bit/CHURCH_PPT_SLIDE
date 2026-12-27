@@ -226,38 +226,65 @@ function Save-BulletinEditor {
 function Update-BulletinInputEmphasis($controls,[string]$template,$row=$null,[switch]$Draft) {
     $name=[IO.Path]::GetFileNameWithoutExtension($template)
     $titleField=$(if($Draft){'TitleText'}else{'Text'})
-    $active=@('Step',$titleField);$optional=@('Person');$bodyOnly=$false
-    if($name -match '^(찬송가|찬양가사)' -or ($row -and $row.RowRole -eq 'Lyrics')){
-        $active=@('Step','Body');$optional=@($titleField);$bodyOnly=$true
+    $active=@('Step',$titleField)
+    $bodyOnly=$false
+    if($name -in @('배경','프롤로그','에필로그')){
+        $active=@('Step')
+    }elseif($name -eq '찬송가제목' -and !$Draft -and $row -and !$row.LegacyDirect -and $row.RowRole -ne 'Lyrics'){
+        $active=@('Step',$titleField,'Person')
+    }elseif($name -eq '찬송가제목'){
+        $active=@('Step',$titleField,'Body')
+        $bodyOnly=$true
+    }elseif($name -match '^(찬송가|찬양가사)' -or ($row -and $row.RowRole -eq 'Lyrics')){
+        $active=@('Step','Body')
+        $bodyOnly=$true
     }elseif($name -match '^성경봉독' -and $name -notmatch '제목'){
-        $active=@('Step','Reference','Body');$optional=@($titleField);$bodyOnly=$true
+        $active=@('Step','Reference','Body')
+        $bodyOnly=$true
     }elseif($name -eq '성경봉독제목'){
-        $active=@('Step','Reference');$optional=@('Person',$titleField)
+        $active=@('Step','Reference')
+    }elseif($name -eq '설교소제목'){
+        $active=@('Step','Reference')
     }elseif($name -match '^설교'){
-        $active=@('Step',$titleField,'Reference');$optional=@('Person')
-    }elseif($name -match '^(성가대|특별찬양)제목'){
-        $active=@('Step',$titleField,'Person');$optional=@()
+        $active=@('Step',$titleField,'Reference')
+    }elseif($name -eq '특별찬양제목'){
+        $active=@('Step',$titleField)
+    }elseif($name -eq '성가대제목'){
+        $active=@('Step',$titleField,'Person')
     }elseif($name -match '^(사도신경|주기도문|교독문)$'){
-        $active=@('Step');$optional=@($titleField,'Body')
+        $active=@('Step')
+        if($row -and $row.LegacyDirect -and $row.Body){$active+=@('Reference','Body')}
     }
-    if(!$Draft -and $row -and $row.RowRole -ne 'Header' -and !$bodyOnly -and $row.Kind -in @('찬송가','찬양가사','성경봉독')){
-        $active+=@('Body');if($row.Kind -eq '성경봉독'){$active+=@('Reference')}
+    $hasSeparateBody=!$Draft -and $row -and $row.RowRole -ne 'Header' -and !$bodyOnly -and !$row.LegacyDirect -and $row.Kind -in @('찬송가','찬양가사','성경봉독')
+    if($hasSeparateBody){
+        $active+=@('Body')
+        if($row.Kind -eq '성경봉독'){$active+=@('Reference')}
     }
-    if($row -and $row.RowRole -eq 'Header'){$active=@($active|Where-Object{$_ -ne 'Body'});$optional=@($optional|Where-Object{$_ -ne 'Body'})}
+    if($row -and $row.RowRole -eq 'Header'){$active=@($active|Where-Object{$_ -ne 'Body'})}
+    # Older order rows can use the person as the displayed description.
+    if($name -like '예배순서*' -and $row -and $row.Person -and !$row.Text){$active+=@('Person')}
+    if(!$Draft -and !$row){$active=@()}
     foreach($field in @('Step',$titleField,'Person','Reference','Body')){
-        $input=$controls[$field];$label=$controls[$field+'Label'];if(!$input){continue}
-        $used=$field -in $active;$maybe=$field -in $optional
-        $input.Opacity=$(if($used){1.0}elseif($maybe){0.85}else{0.55})
-        $input.Background=[Windows.Media.BrushConverter]::new().ConvertFromString($(if($used){'#253C50'}else{'#1E2D40'}))
-        $input.BorderBrush=[Windows.Media.BrushConverter]::new().ConvertFromString($(if($used){'#719EAE'}else{'#304155'}))
+        $visible=$field -in $active
+        $visibility=$(if($visible){'Visible'}else{'Collapsed'})
+        $group=$controls[$field+'Field']
+        if($group){$group.Visibility=$visibility}
+        $input=$controls[$field]
+        $label=$controls[$field+'Label']
+        if($input){
+            $input.Visibility=$visibility
+            $input.Opacity=1.0
+        }
         if($label){
             if(!$label.Tag){$label.Tag=$label.Text}
-            $label.Text=[string]$label.Tag+$(if($used){' · 주요 입력'}elseif($maybe){' · 선택'}else{' · 사용 안 함'})
-            $label.Foreground=[Windows.Media.BrushConverter]::new().ConvertFromString($(if($used){'#F1F5F9'}else{'#A3B4C8'}))
-            $label.Opacity=$(if($used){1.0}else{0.7})
-            $label.TextWrapping='Wrap'
+            $label.Text=[string]$label.Tag
+            $label.Visibility=$visibility
+            $label.Opacity=1.0
         }
     }
+    if($controls.BodyTemplateField){$controls.BodyTemplateField.Visibility=$(if($hasSeparateBody){'Visible'}else{'Collapsed'})}
+    if($controls.SearchPanel){$controls.SearchPanel.Visibility=$(if('Body' -in $active){'Visible'}else{'Collapsed'})}
+    if($controls.Lookup){$controls.Lookup.Visibility=$(if('Body' -in $active -and $row.Kind -in @('찬송가','찬양가사','성경봉독')){'Visible'}else{'Collapsed'})}
 }
 function Add-BulletinTemplateRow {
     Save-BulletinEditor
@@ -269,7 +296,7 @@ function Add-BulletinTemplateRow {
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
    <StackPanel Margin="0,0,8,0">
     <TextBlock Text="사용할 PPT 템플릿"/><ComboBox x:Name="Template" MaxDropDownHeight="260" IsTextSearchEnabled="True"/>
-    <Border Style="{DynamicResource Card}" Margin="0,8,0,12" Padding="12">
+    <Border x:Name="SearchPanel" Style="{DynamicResource Card}" Margin="0,8,0,12" Padding="12">
      <StackPanel>
       <TextBlock Text="자료실에서 가사 / 말씀 검색" FontWeight="SemiBold"/>
       <Grid>
@@ -278,19 +305,24 @@ function Add-BulletinTemplateRow {
        <TextBox x:Name="SearchQuery" Grid.Column="1" Margin="0,0,8,8" ToolTip="찬송가: 40, 40장, 제목 / 성경: 히브리서 10:19~20, 창5,16, ㄷ5,16~18, 딤전5:16-18"/>
        <Button x:Name="SearchButton" Grid.Column="2" Content="검색"/>
       </Grid>
-      <ListBox x:Name="SearchResults" Height="160"/>
+      <ListBox x:Name="SearchResults" MaxHeight="160" MinHeight="36" Visibility="Collapsed"/>
       <DockPanel Margin="0,8,0,0">
        <Button x:Name="UseResult" Content="선택 자료 적용" IsEnabled="False" DockPanel.Dock="Right" Margin="8,0,0,0"/>
        <TextBlock x:Name="SearchStatus" Text="검색어 입력 후 Enter 또는 검색을 누르세요." FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
       </DockPanel>
      </StackPanel>
     </Border>
-    <TextBlock x:Name="StepLabel" Text="순서명"/><TextBox x:Name="Step"/>
-    <TextBlock x:Name="TitleTextLabel" Text="내용 / 곡 제목"/><TextBox x:Name="TitleText"/>
-    <TextBlock x:Name="PersonLabel" Text="담당자 / 성가대"/><TextBox x:Name="Person"/>
-    <TextBlock x:Name="ReferenceLabel" Text="성경 구절 (예: 히브리서 10:19~20)"/><TextBox x:Name="Reference"/>
-    <TextBlock x:Name="BodyLabel" Text="가사 / 말씀 본문 · // 를 단독 줄에 입력하면 다음 페이지" TextWrapping="Wrap"/>
-    <TextBox x:Name="Body" AcceptsReturn="True" TextWrapping="Wrap" Height="170" VerticalScrollBarVisibility="Auto"/>
+    <StackPanel x:Name="StepField">
+     <TextBlock x:Name="StepLabel" Text="순서명"/><TextBox x:Name="Step"/></StackPanel>
+    <StackPanel x:Name="TitleTextField">
+     <TextBlock x:Name="TitleTextLabel" Text="내용 / 곡 제목"/><TextBox x:Name="TitleText"/></StackPanel>
+    <StackPanel x:Name="PersonField">
+     <TextBlock x:Name="PersonLabel" Text="담당자 / 성가대"/><TextBox x:Name="Person"/></StackPanel>
+    <StackPanel x:Name="ReferenceField">
+     <TextBlock x:Name="ReferenceLabel" Text="성경 구절 (예: 히브리서 10:19~20)"/><TextBox x:Name="Reference"/></StackPanel>
+    <StackPanel x:Name="BodyField">
+     <TextBlock x:Name="BodyLabel" Text="가사 / 말씀 본문 · // 를 단독 줄에 입력하면 다음 페이지" TextWrapping="Wrap"/>
+    <TextBox x:Name="Body" AcceptsReturn="True" TextWrapping="Wrap" Height="170" VerticalScrollBarVisibility="Auto"/></StackPanel>
    </StackPanel>
   </ScrollViewer>
   <TextBlock x:Name="Error" Grid.Row="2" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,10,0,8"/>
@@ -303,13 +335,14 @@ function Add-BulletinTemplateRow {
 '@
     $dialog=[Windows.Markup.XamlReader]::Load([Xml.XmlNodeReader]::new($markup))
     $dialog.Owner=$script:bulletinWindow
-    $controls=@{};foreach($name in @('Template','Step','TitleText','Person','Reference','Body','Error','Commit','Cancel','SearchKind','SearchQuery','SearchButton','SearchResults','UseResult','SearchStatus','StepLabel','TitleTextLabel','PersonLabel','ReferenceLabel','BodyLabel')){$controls[$name]=$dialog.FindName($name)}
+    $controls=@{};foreach($name in @('Template','Step','TitleText','Person','Reference','Body','Error','Commit','Cancel','SearchKind','SearchQuery','SearchButton','SearchResults','UseResult','SearchStatus','StepLabel','TitleTextLabel','PersonLabel','ReferenceLabel','BodyLabel','StepField','TitleTextField','PersonField','ReferenceField','BodyField','SearchPanel')){$controls[$name]=$dialog.FindName($name)}
     Read-WorshipLibrary
     foreach($kind in @('찬송가','성경말씀','찬양가사')){[void]$controls.SearchKind.Items.Add($kind)}
     $controls.SearchKind.SelectedIndex=0
     $searchAction={
         try{
             $controls.SearchResults.Items.Clear()
+            $controls.SearchResults.Visibility='Collapsed'
             if(!$controls.SearchQuery.Text.Trim()){$controls.SearchStatus.Text='검색어를 입력하세요.';return}
             $results=@(Find-LibraryItems $controls.SearchQuery.Text ([string]$controls.SearchKind.SelectedItem))
             foreach($entry in $results){
@@ -318,6 +351,7 @@ function Add-BulletinTemplateRow {
                 $item.ToolTip=$entry.Body
                 [void]$controls.SearchResults.Items.Add($item)
             }
+            $controls.SearchResults.Visibility=$(if($results.Count){'Visible'}else{'Collapsed'})
             $controls.SearchStatus.Text="검색 $($results.Count)건 · 선택 후 적용하세요."
             if($script:libraryLoadError){$controls.SearchStatus.Text='자료실 읽기 오류: '+$script:libraryLoadError}
             if($results.Count -eq 1){$controls.SearchResults.SelectedIndex=0}
@@ -327,7 +361,7 @@ function Add-BulletinTemplateRow {
     $controls.SearchResults.Add_SelectionChanged({$controls.UseResult.IsEnabled=$null -ne $controls.SearchResults.SelectedItem})
     $controls.SearchResults.Add_MouseDoubleClick({if($controls.SearchResults.SelectedItem){$controls.UseResult.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))}})
     $controls.SearchQuery.Add_KeyDown({param($sender,$e) if($e.Key -eq 'Return'){$e.Handled=$true;& $searchAction}})
-    $controls.SearchKind.Add_SelectionChanged({$controls.SearchResults.Items.Clear();$controls.SearchStatus.Text='검색어 입력 후 Enter 또는 검색을 누르세요.'})
+    $controls.SearchKind.Add_SelectionChanged({$controls.SearchResults.Items.Clear();$controls.SearchResults.Visibility='Collapsed';$controls.SearchStatus.Text='검색어 입력 후 Enter 또는 검색을 누르세요.'})
     $controls.UseResult.Add_Click({
         try{
             if(!$controls.SearchResults.SelectedItem){throw '검색 결과에서 자료를 선택하세요.'}
@@ -675,61 +709,35 @@ function Show-BulletinGenerator {
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,5,0">
-            <Grid>
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-              </Grid.RowDefinitions>
-              <StackPanel>
+            <StackPanel>
+              <TextBlock Text="사용할 PPT 템플릿" />
+              <ComboBox x:Name="Template" IsTextSearchEnabled="True" MaxDropDownHeight="320" />
+              <TextBlock x:Name="TemplateCount" Foreground="{DynamicResource SecondaryText}" FontSize="11" Margin="0,0,0,10" />
+              <StackPanel x:Name="StepField">
                 <TextBlock x:Name="StepLabel" Text="순서명" />
                 <TextBox x:Name="Step" />
               </StackPanel>
-              <StackPanel Grid.Row="1">
+              <StackPanel x:Name="TextField">
                 <TextBlock x:Name="TextLabel" Text="내용 / 곡 제목 / 설교 제목" />
                 <TextBox x:Name="Text" />
               </StackPanel>
-              <Grid Grid.Row="2">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="16" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel>
-                  <TextBlock x:Name="PersonLabel" Text="담당자 / 성가대" />
-                  <TextBox x:Name="Person" />
-                </StackPanel>
-                <StackPanel Grid.Column="2">
-                  <TextBlock x:Name="ReferenceLabel" Text="성경 범위 / 설교 본문" />
-                  <TextBox x:Name="Reference" />
-                </StackPanel>
-              </Grid>
-              <StackPanel Grid.Row="3">
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="*" />
-                  </Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0">
-                    <TextBlock Text="안내 / 제목 템플릿" />
-                    <ComboBox x:Name="Template" IsTextSearchEnabled="True" MaxDropDownHeight="320" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="2">
-                    <TextBlock Text="가사 / 성경본문 템플릿" />
-                    <ComboBox x:Name="BodyTemplate" IsTextSearchEnabled="True" MaxDropDownHeight="320" />
-                  </StackPanel>
-                </Grid>
-                <TextBlock x:Name="TemplateCount" Foreground="{DynamicResource SecondaryText}" FontSize="11" />
+              <StackPanel x:Name="PersonField">
+                <TextBlock x:Name="PersonLabel" Text="담당자 / 성가대" />
+                <TextBox x:Name="Person" />
               </StackPanel>
-              <TextBlock Grid.Row="4" Text="가사 / 성경본문 · // 를 한 줄에 입력해 페이지 구분" />
-              <TextBlock Grid.Row="5" Text="본문이 없으면 안내·제목 페이지만 생성됩니다. 연결 결과와 번역본을 꼭 확인하세요." Foreground="#E5C38A" TextWrapping="Wrap" />
-              <TextBox x:Name="Body" Grid.Row="6" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="100" Height="140" />
-            </Grid>
+              <StackPanel x:Name="ReferenceField">
+                <TextBlock x:Name="ReferenceLabel" Text="성경 범위 / 설교 본문" />
+                <TextBox x:Name="Reference" />
+              </StackPanel>
+              <StackPanel x:Name="BodyTemplateField">
+                <TextBlock Text="가사 / 성경본문 템플릿" />
+                <ComboBox x:Name="BodyTemplate" IsTextSearchEnabled="True" MaxDropDownHeight="320" />
+              </StackPanel>
+              <StackPanel x:Name="BodyField">
+                <TextBlock x:Name="BodyLabel" Text="가사 / 말씀 본문 · // 를 한 줄에 입력해 페이지 구분" TextWrapping="Wrap" />
+                <TextBox x:Name="Body" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="100" Height="180" />
+              </StackPanel>
+            </StackPanel>
           </ScrollViewer>
           <WrapPanel Grid.Row="1" Margin="0,12,0,0">
             <Button x:Name="Apply" Content="순서에 반영" />
@@ -760,7 +768,7 @@ function Show-BulletinGenerator {
 </Window>
 '@
     $script:bulletinWindow=[Windows.Markup.XamlReader]::Load([Xml.XmlNodeReader]::new($markup));$script:bulletinWindow.Owner=$window
-    foreach($name in @('Load','File','Service','Folder','Browse','Rows','Up','Down','Add','Remove','Step','Text','Person','Reference','Template','BodyTemplate','TemplateCount','Body','Apply','Lookup','Message','Generate','Background','PickColor','ColorSwatch','ColorValue','RemoveBackground','NewProject','OpenProject','SaveProject','SaveProjectAs','StepLabel','TextLabel','PersonLabel','ReferenceLabel','BodyLabel')){$script:bulletinUI[$name]=$script:bulletinWindow.FindName($name)}
+    foreach($name in @('Load','File','Service','Folder','Browse','Rows','Up','Down','Add','Remove','Step','Text','Person','Reference','Template','BodyTemplate','TemplateCount','Body','Apply','Lookup','Message','Generate','Background','PickColor','ColorSwatch','ColorValue','RemoveBackground','NewProject','OpenProject','SaveProject','SaveProjectAs','StepLabel','TextLabel','PersonLabel','ReferenceLabel','BodyLabel','StepField','TextField','PersonField','ReferenceField','BodyField','BodyTemplateField')){$script:bulletinUI[$name]=$script:bulletinWindow.FindName($name)}
     $b=$script:bulletinUI
     foreach($option in @(@('파랑','#0000FF'),@('초록','#00FF00'),@('검정','#000000'),@('흰색','#FFFFFF'),@('템플릿 원본 유지',''),@('사용자 지정','custom'))){
         $item=[Windows.Controls.ComboBoxItem]::new();$item.Content=$option[0];$item.Tag=$option[1];[void]$b.Background.Items.Add($item)

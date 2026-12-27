@@ -21,10 +21,10 @@ try{
                 $dialog.FindName('Reference').Text='히브리서 10:19~20'
                 $dialog.FindName('Body').Text="19절`r`n첫 페이지 확인 문장`r`n//`r`n20절`r`n둘째 페이지 확인 문장"
                 if($script:testTemplate -in @('찬송가.pptx','찬양가사.pptx','성경봉독.pptx')){
-                    if($dialog.FindName('Body').Opacity -ne 1 -or $dialog.FindName('Person').Opacity -ge 0.8){throw 'Template input emphasis mismatch'}
-                    if($dialog.FindName('BodyLabel').Text -notmatch '主要|주요 입력'){throw 'Missing input label hint'}
+                    if($dialog.FindName('BodyField').Visibility -ne 'Visible' -or $dialog.FindName('PersonField').Visibility -ne 'Collapsed'){throw 'Template field visibility mismatch'}
+                    if($dialog.FindName('TitleTextField').Visibility -ne 'Collapsed'){throw 'Unused title field still visible'}
                 }else{
-                    if($dialog.FindName('TitleText').Opacity -ne 1 -or $dialog.FindName('Reference').Opacity -ge 0.8){throw 'Order input emphasis mismatch'}
+                    if($dialog.FindName('TitleTextField').Visibility -ne 'Visible' -or $dialog.FindName('ReferenceField').Visibility -ne 'Collapsed'){throw 'Order field visibility mismatch'}
                 }
                 if($script:testTemplate -eq '성경봉독.pptx'){
                     $dialog.UpdateLayout()
