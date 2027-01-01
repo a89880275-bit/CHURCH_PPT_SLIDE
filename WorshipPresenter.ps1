@@ -14,6 +14,7 @@ $script:rebuildingSlides = $false
 $script:liveImage = $null
 $script:liveDocument = $null
 $script:liveVideo = $null
+$script:standbyVideo = $null
 $script:videoPlayer = $null
 $script:videoPlaying = $false
 $script:previewScale = 1.3
@@ -269,6 +270,7 @@ function Remove-ActiveTab {
     $name=$script:activeDocument.Name
     Save-ActiveDocument
     $script:documents.RemoveAt($index)
+    if ($script:standbyVideo -and !($script:documents | Where-Object { $_.Paths -contains $script:standbyVideo.Source.LocalPath })) { Clear-StandbyVideo }
     $script:activeDocument=$null
     if($script:documents.Count){
         Select-Document $script:documents[[Math]::Min($index,$script:documents.Count-1)]
@@ -358,7 +360,67 @@ function Import-Videos([string[]]$paths, [switch]$Refresh) {
         [void]$script:documents.Add($document); Select-Document $document
     }
     Rebuild-Tabs
-    $ui.Status.Text = '동영상 준비 완료 · 항목 선택 후 전체화면 송출 · 재생 시 코덱 확인'
+    Prepare-Video $items[$current].VideoPath
+    $ui.Status.Text = '동영상 목록 준비 완료 · 항목 선택 후 전체화면 송출'
+}
+function Clear-StandbyVideo {
+    $old = $script:standbyVideo
+    $script:standbyVideo = $null
+    if ($old) { $old.Close() }
+}
+function New-VideoElement {
+    $media = New-Object Windows.Controls.MediaElement
+    $media.LoadedBehavior = 'Manual'
+    $media.UnloadedBehavior = 'Manual'
+    $media.Stretch = 'Uniform'
+    $media.Volume = 1
+    $media.IsMuted = $true
+    $media.ScrubbingEnabled = $true
+    $media.Add_MediaOpened({
+        param($sender,$e)
+        if ($sender -eq $script:videoPlayer) { $ui.Status.Text = '동영상 송출 중 · 소리는 Windows 출력 장치로 재생됩니다' }
+    })
+    $media.Add_MediaEnded({
+        param($sender,$e)
+        $sender.Tag = 'Ended'
+        if ($sender -ne $script:videoPlayer) { return }
+        $script:videoPlaying = $false
+        $sender.Pause()
+        $ui.Status.Text = '동영상 재생 완료 · 처음부터 버튼으로 다시 재생'
+    })
+    $media.Add_MediaFailed({
+        param($sender,$e)
+        if ($sender -eq $script:standbyVideo) { Clear-StandbyVideo; return }
+        if ($sender -ne $script:videoPlayer) { return }
+        $sender.Tag = 'Failed'
+        $script:videoPlaying = $false
+        $ui.Status.Text = "동영상 재생 실패 · 파일 또는 Windows 코덱을 확인하세요: $($e.ErrorException.Message)"
+    })
+    return $media
+}
+function Prepare-Video([string]$path) {
+    if (!$path -or ($script:videoPlayer -and $script:liveVideo -eq $path)) { return }
+    if ($script:standbyVideo -and $script:standbyVideo.Source.LocalPath -eq $path) { return }
+    Clear-StandbyVideo
+    try {
+        $script:standbyVideo = New-VideoElement
+        $script:standbyVideo.Source = [uri]$path
+        $script:standbyVideo.Pause()
+    } catch { Clear-StandbyVideo }
+}
+function Suspend-LiveVideo {
+    $media = $script:videoPlayer
+    if (!$media) { return }
+    $media.IsMuted = $true
+    $media.Pause()
+    if ($media.Tag -or !($script:documents | Where-Object { $_.Paths -contains $script:liveVideo })) {
+        Close-VideoPlayer
+        return
+    }
+    Clear-StandbyVideo
+    $script:standbyVideo = $media
+    $script:videoPlayer = $null
+    $script:videoPlaying = $false
 }
 function Close-VideoPlayer {
     if ($script:videoPlayer) { $script:videoPlayer.Stop(); $script:videoPlayer.Close(); $script:videoPlayer = $null }
@@ -369,7 +431,7 @@ function Set-VideoPlayback([string]$action) {
     switch ($action) {
         'Play' { $script:videoPlaying = $true }
         'Pause' { $script:videoPlaying = $false }
-        'Restart' { $script:videoPlayer.Position = [TimeSpan]::Zero; $script:videoPlaying = $true }
+        'Restart' { $script:videoPlayer.Tag = $null; $script:videoPlayer.Position = [TimeSpan]::Zero; $script:videoPlaying = $true }
     }
     Render-LiveOutput
 }
@@ -390,14 +452,15 @@ function Render-LiveOutput {
     if (!$script:output) { return }
     if ($script:liveVideo) {
         if (!$script:videoPlayer) {
-            $player = New-Object Windows.Controls.MediaElement
-            $player.LoadedBehavior = 'Manual'; $player.UnloadedBehavior = 'Manual'; $player.Stretch = 'Uniform'; $player.Volume = 1
-            $player.Add_MediaOpened({ $ui.Status.Text = '동영상 송출 중 · 소리는 Windows 출력 장치로 재생됩니다' })
-            $player.Add_MediaEnded({ $script:videoPlaying = $false; if ($script:videoPlayer) { $script:videoPlayer.Pause() }; $ui.Status.Text = '동영상 재생 완료 · 처음부터 버튼으로 다시 재생' })
-            $player.Add_MediaFailed({ param($sender,$e) $script:videoPlaying = $false; $ui.Status.Text = "동영상 재생 실패 · 파일 또는 Windows 코덱을 확인하세요: $($e.ErrorException.Message)" })
-            $script:videoPlayer = $player
-            $script:output.Content = $player
-            $player.Source = [uri]$script:liveVideo
+            if ($script:standbyVideo -and $script:standbyVideo.Source.LocalPath -eq $script:liveVideo) {
+                $script:videoPlayer = $script:standbyVideo
+                $script:standbyVideo = $null
+                $ui.Status.Text = '동영상 송출 중 · 소리는 Windows 출력 장치로 재생됩니다'
+            } else {
+                $script:videoPlayer = New-VideoElement
+                $script:videoPlayer.Source = [uri]$script:liveVideo
+            }
+            $script:output.Content = $script:videoPlayer
             $script:videoPlaying = $true
         }
         $script:videoPlayer.Visibility = $(if ($black) { 'Hidden' } else { 'Visible' })
@@ -416,7 +479,10 @@ function Update-Output([switch]$PreviewOnly) {
     $ui.CurrentLabel.Text = "슬라이드 $($current + 1) / $($slides.Count)" + $(if ($black) { ' · 검은 화면' } else { '' })
     if (!$PreviewOnly) {
         $videoPath = $slides[$current].VideoPath
-        if ($script:liveVideo -ne $videoPath) { Close-VideoPlayer }
+        if ($script:liveVideo -ne $videoPath) {
+            if ($videoPath) { Close-VideoPlayer } else { Suspend-LiveVideo }
+        }
+        if (!$script:output -and $videoPath) { Prepare-Video $videoPath }
         $script:liveVideo = $videoPath
         $script:liveImage = $slides[$current].Image
         $script:liveDocument = $script:activeDocument
@@ -527,7 +593,7 @@ function Import-Slides([string]$path, [int[]]$pages = @(), [switch]$NewTab) {
         }
     }
 }
-function Stop-Output { Close-VideoPlayer; if ($script:output) { $script:output.Close(); $script:output = $null }; Update-OutputState; $ui.Status.Text = '송출 종료' }
+function Stop-Output { Clear-StandbyVideo; Close-VideoPlayer; if ($script:output) { $script:output.Close(); $script:output = $null }; Update-OutputState; $ui.Status.Text = '송출 종료' }
 function Handle-Key($e) {
     if ($e.Key -eq 'Escape') { Stop-Output; $e.Handled = $true; return }
     if ($e.Key -eq 'B') { $script:black = !$script:black; Update-Output -PreviewOnly; Render-LiveOutput; $e.Handled = $true; return }
@@ -646,7 +712,14 @@ $ui.Show.Add_Click({
         $device = $screens[$chosen].DeviceName
         $target = $available | Where-Object DeviceName -eq $device | Select-Object -First 1
         if (!$target) { Refresh-Monitors; throw '모니터 연결이 변경되었습니다. 송출 모니터를 다시 선택하세요.' }
-        Stop-Output
+        # Replacing the output window must not discard the prepared media.
+        if ($script:output) {
+            $previous = $script:output
+            Suspend-LiveVideo
+            $previous.Content = $null
+            $script:output = $null
+            $previous.Close()
+        }
         $script:output = New-Object Windows.Window
         $output.Title = '예배 송출'; $output.WindowStyle = 'None'; $output.ResizeMode = 'NoResize'; $output.Background = [Windows.Media.Brushes]::Black; $output.Topmost = $true
         $output.ShowInTaskbar = $false; $output.WindowStartupLocation = 'Manual'
@@ -655,6 +728,7 @@ $ui.Show.Add_Click({
         $output.Add_Closed({
             param($sender,$e)
             if ($script:output -eq $sender) {
+                Clear-StandbyVideo
                 Close-VideoPlayer
                 $script:output = $null
                 Update-OutputState

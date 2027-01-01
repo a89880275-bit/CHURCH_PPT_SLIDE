@@ -35,9 +35,20 @@ try {
     [TestAvi]::Write($path)
     Import-Videos @($path)
     if ($activeDocument.Kind -ne 'Videos' -or $slides.Count -ne 1 -or $output) { throw 'Video import failed' }
+    function Wait-VideoTest([int]$ms) {
+        $frame = New-Object Windows.Threading.DispatcherFrame
+        $timer = New-Object Windows.Threading.DispatcherTimer
+        $timer.Interval = [TimeSpan]::FromMilliseconds($ms)
+        $timer.Add_Tick({ param($sender,$e) $sender.Stop(); $frame.Continue = $false })
+        $timer.Start()
+        [Windows.Threading.Dispatcher]::PushFrame($frame)
+    }
+    $prepared = $standbyVideo
+    Wait-VideoTest 1600
+    if (!$prepared.IsMuted -or !$prepared.HasVideo -or $prepared.Position.TotalMilliseconds -gt 100) { throw 'Muted preload failed' }
     $window.Show()
     $ui.Show.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent)))
-    if (!$videoPlayer -or $output.Content -isnot [Windows.Controls.MediaElement]) { throw 'Video output not created' }
+    if ($videoPlayer -ne $prepared -or $output.Content -isnot [Windows.Controls.MediaElement]) { throw 'Video output not created' }
     $frame = New-Object Windows.Threading.DispatcherFrame
     $timer = New-Object Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromSeconds(2)
@@ -56,6 +67,11 @@ try {
     if (!$videoPlayer.IsMuted -or $videoPlayer.Visibility -ne 'Hidden') { throw 'Video blackout failed' }
     $ui.Black.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent)))
     if ($videoPlayer.IsMuted -or $videoPlayer.Visibility -ne 'Visible') { throw 'Video blackout restore failed' }
+    $videoTab = $activeDocument
+    Wait-VideoTest 650
+    Set-VideoPlayback Pause
+    $paused = $player.Position.TotalMilliseconds
+    if ($paused -lt 200) { throw 'No playback before pause' }
     $image = Join-Path $script:cache 'still.png'
     $encoder = New-Object Windows.Media.Imaging.PngBitmapEncoder
     $bitmap = [Windows.Media.Imaging.BitmapSource]::Create(1,1,96,96,[Windows.Media.PixelFormats]::Bgr24,$null,[byte[]]@(0,0,255,0),4)
@@ -65,7 +81,22 @@ try {
     Import-Images @($image) -NewTab
     Update-Output
     if ($videoPlayer -or $output.Content -isnot [Windows.Controls.Image]) { throw 'Video-to-image switch failed' }
-    'PASS: generated AVI decoded and played, pause, restart, tab preservation, blackout, image transition'
+    Wait-VideoTest 450
+    if ($standbyVideo -ne $player -or !$player.IsMuted -or [Math]::Abs($player.Position.TotalMilliseconds-$paused) -gt 120) { throw 'Standby lost pause position' }
+    Select-Document $videoTab
+    if ($output.Content -isnot [Windows.Controls.Image]) { throw 'Preview changed output' }
+    $ui.Show.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($videoPlayer -ne $player -or $player.IsMuted -or !$videoPlaying) { throw 'Player not reused' }
+    Wait-VideoTest 550
+    if ($player.Position.TotalMilliseconds -lt $paused+200) { throw 'Playback did not resume' }
+    Select-Document $documents[2]
+    Update-Output
+    Select-Document $videoTab
+    Update-Output
+    if ($videoPlayer -ne $player -or $player.IsMuted) { throw 'Direct selection lost player' }
+    Stop-Output
+    if ($videoPlayer -or $standbyVideo) { throw 'Stop leaked media' }
+    'PASS: muted preload, pause, restart, blackout, slide switch, full screen resume, direct resume, stop'
 } finally {
 
     $window.Close()
